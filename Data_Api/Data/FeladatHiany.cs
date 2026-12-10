@@ -10,6 +10,7 @@ namespace Data_Api.Data
 		public required  Guid TanuloId { get; set; }
 		public required string Osztaly { get; set; }
 		public Guid FeladatId { get; set; }
+		public string FeladatNev { get; set; } = string.Empty;
         public DateTime Datum { get; set; }
         public bool Hianyzik { get; set; }
 		public FeladatHiany Create(Guid id, string osztaly, string datum) 

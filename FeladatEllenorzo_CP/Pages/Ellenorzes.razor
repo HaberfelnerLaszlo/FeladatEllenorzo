@@ -505,7 +505,7 @@
         // Csak akkor rögzítünk új hiányt, ha még nincs; különben minden mentés újabb -2 pontot vonna le.
         if (isHiany && data.IsHiany == 0)
         {
-            var res = await hianyService.Add(new() { Datum = DateTime.Today, Hianyzik = false, TanuloId = data.StudentId, FeladatId = Guid.Parse(data.AssignmentId), Osztaly = data.Osztalynev });
+            var res = await hianyService.Add(new() { Datum = DateTime.Today, Hianyzik = false, TanuloId = data.StudentId, FeladatId = Guid.Parse(data.AssignmentId), FeladatNev = AssignmentName, Osztaly = data.Osztalynev });
             isHiany = false;
             if (res.IsSuccess)
             {

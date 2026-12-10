@@ -30,6 +30,7 @@ else
             <thead>
                 <tr>
                     <th>Név</th>
+                    <th>Feladat</th>
                     <th title="Kapcsold be, ha a tanuló valóban nem készítette el a feladatot">Tényleges hiány</th>
                     <th class="fe-table__actions">Művelet</th>
                 </tr>
@@ -40,7 +41,7 @@ else
                     var tanulok = LathatoTanulok.Where(h => h.Osztaly == osztaly).ToList();
                     if (tanulok.Count == 0) continue;
                     <tr class="fe-table__group">
-                        <td colspan="3">@CsoportNev(osztaly) <span class="fe-muted">(@tanulok.Count fő)</span></td>
+                        <td colspan="4">@CsoportNev(osztaly) <span class="fe-muted">(@tanulok.Count fő)</span></td>
                     </tr>
                     @foreach (var item in tanulok)
                     {
@@ -48,6 +49,7 @@ else
                         {
                             <tr>
                                 <td>@item.Name</td>
+                                <td>@(string.IsNullOrWhiteSpace(lecke.FeladatNev) ? "—" : lecke.FeladatNev)</td>
                                 <td>
                                     <FluentSwitch Value="lecke.Hianyzik" @onclick="(() => ChangeHiany(lecke))" />
                                 </td>

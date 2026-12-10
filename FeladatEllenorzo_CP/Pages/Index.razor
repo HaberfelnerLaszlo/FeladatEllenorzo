@@ -14,6 +14,7 @@
 @inject IAlertService alert
 @inject ISzovegService szoveg
 @inject ICsoportService csoportService
+@inject ITanuloService tanuloService
 @inject IThemeService ThemeService
 
 <PageHeader Title="FeladatEllenőrző" Subtitle="@(Me is null ? null : $"Bejelentkezve: {Me.DisplayName}")" ShowBack="false">
@@ -81,7 +82,11 @@ else
                 }
             </div>
             <h2 class="fe-card__title" style="margin-top:16px">Karbantartás</h2>
-            <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="ManageTanulok" Title="Új tanulók átvétele a Teams osztályból (ritkán szükséges)">Tanulók szinkronizálása</FluentButton>
+            <div class="fe-stack">
+                <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size20.ArrowSync())" OnClick="ManageTanulok" Title="Új tanulók átvétele a Teams osztályból (ritkán szükséges)">Tanulók szinkronizálása</FluentButton>
+                <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size20.ArrowSwap())" OnClick="@(() => navi.NavigateTo("athelyezes"))" Title="Tanuló átvitele másik csoportba a pontjaival együtt">Tanuló áthelyezése</FluentButton>
+                <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size20.CalendarCancel())" OnClick="TanevZaras" Disabled="@tanevZarasFolyamatban" Title="Tanév végén: mentés a szerverre, majd minden tanuló 20 ponttal újrakezd">Tanév zárása</FluentButton>
+            </div>
         </div>
     </div>
 }
@@ -403,6 +408,42 @@ else
     {
         navi.NavigateTo("szoveg/");
     }
+    private bool tanevZarasFolyamatban;
+
+    private async Task TanevZaras()
+    {
+        if (!await alert.DisplayConfirm("Tanév zárása",
+                "A teljes adatbázisról mentés készül a szerverre, majd MINDEN tanuló, pont, hiány, hiba és szorgalmi törlődik. Folytatja?",
+                "Tovább", "Mégsem")) return;
+        if (!await alert.DisplayConfirm("Biztos benne?",
+                "Ez a művelet a programból nem vonható vissza (csak a mentés visszatöltésével). A tanulók ezután a Teams osztályokból 20 ponttal jönnek létre. Lezárja a tanévet?",
+                "Tanév lezárása", "Mégsem")) return;
+
+        tanevZarasFolyamatban = true;
+        try
+        {
+            var response = await tanuloService.TanevZaras();
+            if (!response.IsSuccess)
+            {
+                await alert.ShowAlertAsync(response.ErrorMessage, "Tanévzárási hiba", "Rendben");
+                return;
+            }
+            await alert.ShowAlertAsync($"A mentés elkészült: {response.Content}. Most létrejönnek a csoportok 20 ponttal.", "Tanév lezárva", "Rendben");
+            var osztalyok = _classes ?? classes?.Value?.ToList() ?? new();
+            InitializeTanuloData tanuloData = new(data, _graphService);
+            await tanuloData.UjTanevInditasa(osztalyok);
+            await notificationService.ShowSuccessToastAsync("Az új tanév adatai létrejöttek.");
+        }
+        catch (Exception ex)
+        {
+            await alert.ShowAlertAsync($"Hiba: {ex.Message}", "Tanévzárási hiba", "Rendben");
+        }
+        finally
+        {
+            tanevZarasFolyamatban = false;
+        }
+    }
+
     private async Task ManageTanulok()
     {
         if (string.IsNullOrEmpty(SelectedClassId))

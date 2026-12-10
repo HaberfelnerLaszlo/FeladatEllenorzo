@@ -172,6 +172,45 @@ namespace FeladatLibrary.Services
 
         }
 
+        public async Task<MainResponse> Athelyez(Guid tanuloId, Guid csoportId)
+        {
+            return await KuldesAsync(HttpMethod.Put, $"{_baseUrl}/tanulo/{tanuloId}/athelyez/{csoportId}");
+        }
+
+        public async Task<MainResponse> TanevZaras()
+        {
+            return await KuldesAsync(HttpMethod.Post, $"{_baseUrl}/tanevzaras", TimeSpan.FromMinutes(5));
+        }
+
+        /// <summary>Törzs nélküli kérés, amelyre az API MainResponse-t ad vissza.</summary>
+        private static async Task<MainResponse> KuldesAsync(HttpMethod method, string url, TimeSpan? timeout = null)
+        {
+            var returnResponse = new MainResponse();
+            try
+            {
+                using var client = new HttpClient();
+                if (timeout is not null) client.Timeout = timeout.Value;
+                using var request = new HttpRequestMessage(method, url);
+                var apiResponse = await client.SendAsync(request);
+                var response = await apiResponse.Content.ReadAsStringAsync();
+                if (apiResponse.IsSuccessStatusCode)
+                {
+                    returnResponse = JsonConvert.DeserializeObject<MainResponse>(response) ?? new MainResponse { IsSuccess = false, ErrorMessage = "Üres válasz érkezett." };
+                }
+                else
+                {
+                    returnResponse.IsSuccess = false;
+                    returnResponse.ErrorMessage = $"Hiba ({(int)apiResponse.StatusCode}): {response}";
+                }
+            }
+            catch (Exception ex)
+            {
+                returnResponse.IsSuccess = false;
+                returnResponse.ErrorMessage = ex.Message;
+            }
+            return returnResponse;
+        }
+
         public Task<MainResponse> UpdateTanulo(Guid id, Tanulo tanulo)
         {
             throw new NotImplementedException();

@@ -99,6 +99,39 @@ namespace Data_Api.Services
             }
         }
 
+        public const string TanevZaroElotag = "tanevzaro-";
+
+        /// <summary>
+        /// Tanévzárás: előbb tartós mentés (a rotáció nem törli), majd egy tranzakcióban minden tanuló és
+        /// a hozzájuk tartozó adat törlése. A szövegsablonok és a csoportok megmaradnak; a tanulókat a kliens
+        /// a Teams osztályokból 20 ponttal hozza létre újra.
+        /// </summary>
+        /// <returns>A mentési fájl neve.</returns>
+        public async Task<string> TanevZarasAsync(string mappa)
+        {
+            var ma = DateTime.Today;
+            // A tanév szeptemberben kezdődik: júniusban a 2025-2026-os tanév zárul.
+            var kezdoEv = ma.Month >= 8 ? ma.Year : ma.Year - 1;
+            var fajlNev = $"{TanevZaroElotag}{kezdoEv}-{kezdoEv + 1}-{ma:yyyy-MM-dd}.json";
+            // Ha a mentés kivételt dob, a törlés el sem indul.
+            await SaveToJsonAsync(Path.Combine(mappa, fajlNev));
+            settings.LastSaved = DateTime.Now;
+
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            db.Pontok.RemoveRange(await db.Pontok.ToListAsync());
+            db.PontLogok.RemoveRange(await db.PontLogok.ToListAsync());
+            db.HibasFeladatok.RemoveRange(await db.HibasFeladatok.ToListAsync());
+            db.FeladatHianyok.RemoveRange(await db.FeladatHianyok.ToListAsync());
+            db.Szorgalmik.RemoveRange(await db.Szorgalmik.ToListAsync());
+            db.Beiratkozasok.RemoveRange(await db.Beiratkozasok.ToListAsync());
+            db.Tanulok.RemoveRange(await db.Tanulok.Include(t => t.Csoportok).ToListAsync());
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            settings.LastModify = DateTime.Now;
+            return fajlNev;
+        }
+
         public async Task ClearDatabaseNewYearAsync()
         {
             db.Pontok.RemoveRange(db.Pontok);
