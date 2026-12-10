@@ -41,7 +41,11 @@ namespace Data_Api.Endpoints
             {
                 return await tanuloService.UpdateTanulo(id, tanulo);
             });
-            app.MapDelete("/tanulo/{id}", async (TanuloService tanuloService, Guid id) =>
+            app.MapPut("/tanulo/{id}/athelyez/{csoportId}", async (TanuloService tanuloService, Guid id, Guid csoportId) =>
+            {
+                return await tanuloService.TanuloAthelyezes(id, csoportId);
+            });
+            app.MapDelete("/tanulo/{id}",async (TanuloService tanuloService, Guid id) =>
             {
                 return await tanuloService.DeleteTanulo(id);
             });

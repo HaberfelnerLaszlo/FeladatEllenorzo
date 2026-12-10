@@ -18,5 +18,9 @@ namespace FeladatLibrary.Services
 		Task<MainResponse> CreateTanulo(Tanulo tanulo);
 		Task<MainResponse> UpdateTanulo(Guid id, Tanulo tanulo);
 		Task<MainResponse> DeleteTanulo(Guid id);
+		/// <summary>Tanuló áthelyezése másik csoportba, a pontjaival együtt.</summary>
+		Task<MainResponse> Athelyez(Guid tanuloId, Guid csoportId);
+		/// <summary>Tanévzárás: szerveroldali mentés, majd minden tanuló és pont törlése.</summary>
+		Task<MainResponse> TanevZaras();
 	}
 }

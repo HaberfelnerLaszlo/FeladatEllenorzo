@@ -78,6 +78,10 @@ namespace Data_Api.Migrations
                     b.Property<Guid>("FeladatId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("FeladatNev")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<bool>("Hianyzik")
                         .HasColumnType("tinyint(1)");
 

@@ -110,7 +110,11 @@ namespace Data_Api.Services
                     }
                 }
                 db.FeladatHianyok.Add(hiany);
-                db.Pontok.Add(new Pont() { TanuloId = hiany.TanuloId, Jegyzet = hiany.FeladatId.ToString(), PontSzam = -2,PontTipus=PontTipus.Lecke });
+                hiany.FeladatNev ??= string.Empty;
+                var jegyzet = string.IsNullOrWhiteSpace(hiany.FeladatNev)
+                    ? hiany.FeladatId.ToString()
+                    : $"Lecke hiány: {hiany.FeladatNev} ; {hiany.FeladatId}";
+                db.Pontok.Add(new Pont() { TanuloId = hiany.TanuloId, Jegyzet = jegyzet, PontSzam = -2, PontTipus = PontTipus.Lecke });
                 var tanulo = db.Tanulok.FirstOrDefault(t => t.Id == hiany.TanuloId);
                 if (tanulo != null) tanulo.Pont -= 2;
                 await db.SaveChangesAsync();
@@ -164,7 +168,10 @@ namespace Data_Api.Services
                     return response;
                 }
                 db.FeladatHianyok.Remove(feladatHiany);
-                db.Pontok.Add(new Pont() { TanuloId = feladatHiany.TanuloId, Jegyzet = "Lecke hiány törlés ID: "+ feladatHiany.FeladatId.ToString(), PontSzam = 2, PontTipus = PontTipus.Lecke });
+                var torlesJegyzet = string.IsNullOrWhiteSpace(feladatHiany.FeladatNev)
+                    ? "Lecke hiány törlés ID: " + feladatHiany.FeladatId.ToString()
+                    : $"Lecke hiány törlés: {feladatHiany.FeladatNev} ; {feladatHiany.FeladatId}";
+                db.Pontok.Add(new Pont() { TanuloId = feladatHiany.TanuloId, Jegyzet = torlesJegyzet, PontSzam = 2, PontTipus = PontTipus.Lecke });
                 var tanulo= db.Tanulok.FirstOrDefault(t => t.Id == feladatHiany.TanuloId);
                 if (tanulo != null) tanulo.Pont += 2;
                 await db.SaveChangesAsync();

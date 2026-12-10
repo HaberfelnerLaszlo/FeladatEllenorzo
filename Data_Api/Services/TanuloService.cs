@@ -173,6 +173,54 @@ namespace Data_Api.Services
                 return response;
             }
         }
+        /// <summary>
+        /// A tanulót másik csoportba helyezi. A pontok a tanulóhoz (TanuloId) tartoznak, így változatlanul vele mennek.
+        /// </summary>
+        public async Task<MainResponse> TanuloAthelyezes(Guid tanuloId, Guid ujCsoportId)
+        {
+            response.Clear();
+            try
+            {
+                var tanulo = await _db.Tanulok.Include(t => t.Csoportok).FirstOrDefaultAsync(t => t.Id == tanuloId);
+                if (tanulo == null)
+                {
+                    response.ErrorMessage = "Nem található a tanuló.";
+                    response.IsSuccess = false;
+                    return response;
+                }
+                var csoport = await _db.Csoportok.FirstOrDefaultAsync(c => c.Id == ujCsoportId);
+                if (csoport == null)
+                {
+                    response.ErrorMessage = "Nem található a cél csoport.";
+                    response.IsSuccess = false;
+                    return response;
+                }
+                if (tanulo.Osztaly == ujCsoportId.ToString())
+                {
+                    response.ErrorMessage = "A tanuló már ebben a csoportban van.";
+                    response.IsSuccess = false;
+                    return response;
+                }
+                tanulo.Osztaly = ujCsoportId.ToString();
+                tanulo.Csoportok.Clear();
+                tanulo.Csoportok.Add(csoport);
+                _db.Beiratkozasok.RemoveRange(await _db.Beiratkozasok.Where(b => b.TanuloId == tanuloId).ToListAsync());
+                _db.Beiratkozasok.Add(new Beiratkozas { TanuloId = tanuloId, CsoportId = ujCsoportId });
+                // A LastModify alapján veszi észre a kliens szinkron a változást.
+                tanulo.LastModify = DateTime.Now;
+                await _db.SaveChangesAsync();
+                _settings.LastModify = DateTime.Now;
+                response.Content = $"{tanulo.Name} áthelyezve: {csoport.Name}.";
+                response.IsSuccess = true;
+                return response;
+            }
+            catch (Exception ex)
+            {
+                response.ErrorMessage = ex.Message;
+                response.IsSuccess = false;
+                return response;
+            }
+        }
         public async Task<MainResponse> CreateTanulo(Tanulo tanulo)
         {
             response.Clear();

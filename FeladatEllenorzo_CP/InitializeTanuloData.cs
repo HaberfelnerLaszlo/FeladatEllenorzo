@@ -99,10 +99,20 @@ namespace FeladatEllenorzo_CP
                 }
             }
         }
+        public static string CachePath => Path.Combine(FileSystem.AppDataDirectory, "tanulok.json");
+
+        /// <summary>Tanévzárás után: a helyi gyorsítótár törlése, majd a tanulók újra létrehozása a Teams osztályokból 20 ponttal.</summary>
+        public async Task UjTanevInditasa(List<EducationClass> classes)
+        {
+            if (File.Exists(CachePath)) File.Delete(CachePath);
+            tanulok.Clear();
+            await SetupTanuloData(classes);
+        }
+
         public async Task SetupTanuloData(List<EducationClass> classes)
         {
             TanuloService tanuloService = new TanuloService(_data);
-            string path = Path.Combine(FileSystem.AppDataDirectory, "tanulok.json");
+            string path = CachePath;
             string json = "";
             if (File.Exists(path))
             {
@@ -127,7 +137,10 @@ namespace FeladatEllenorzo_CP
                         var data = await tanuloService.GetTanulokToIds();
                         if (data == null || data.Count == 0)
                         {
-                            await CreateTanulok();
+                            // Üres szerver (pl. tanévzárás után): a helyi gyorsítótárat NEM töltjük vissza,
+                            // mert az az előző év tanulóit és pontjait hozná vissza. Újraépítés a Teams osztályokból, 20 ponttal.
+                            tanulok.Clear();
+                            await InitTanuloData(classes);
                             data = await tanuloService.GetTanulokToIds();
                             if (data == null || data.Count == 0)
                             {
@@ -135,6 +148,8 @@ namespace FeladatEllenorzo_CP
                                 return;
                             }
                         }
+                        // A szerveren már nem létező tanulók (törölt / új tanév) kikerülnek a helyi listából.
+                        tanulok.RemoveAll(t => !data.Exists(d => d.Id == t.Id));
                         foreach (var item in data)
                         {
                             if (tanulok.Exists(t => t.Id == item.Id)) 

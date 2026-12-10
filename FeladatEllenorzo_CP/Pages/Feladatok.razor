@@ -431,7 +431,8 @@
                     isError = true;
                     break;
                 }
-                var mainResponse = await hiany.Add(new() { TanuloId = item.Id, FeladatId = Guid.Parse(data.AssignmentId), Datum = datumHiany, Osztaly = data.Osztalynev });
+                var feladatNev = data.Feladatok.Find(f => f.Feladat.Id == data.AssignmentId)?.Feladat.DisplayName ?? string.Empty;
+                var mainResponse = await hiany.Add(new() { TanuloId = item.Id, FeladatId = Guid.Parse(data.AssignmentId), FeladatNev = feladatNev, Datum = datumHiany, Osztaly = data.Osztalynev });
                 if (!mainResponse.IsSuccess)
                 {
                     await alert.ShowAlertAsync($"A hiány mentése {item.Name} tanulónál nem sikerült!", "Hiba!", "Rendben");

@@ -1,0 +1,148 @@
+@page "/athelyezes"
+@inject ICsoportService csoportService
+@inject IPontService pService
+@inject ITanuloService tanuloService
+@inject IAlertService alert
+
+<PageHeader Title="Tanuló áthelyezése" Subtitle="Másik csoportba, a pontjaival együtt" OnBack="Back" />
+
+@if (csoportok.Count == 0)
+{
+    <p class="fe-muted">@message</p>
+}
+else
+{
+    <div class="fe-split fe-split--half">
+        <div class="fe-card">
+            <h2 class="fe-card__title">1. Jelenlegi csoport</h2>
+            <select class="fe-input" aria-label="Jelenlegi csoport" value="@forrasId" @onchange="ForrasValtozott">
+                <option value="">Válasszon csoportot</option>
+                @foreach (var cs in csoportok)
+                {
+                    <option value="@cs.Id">@cs.Name</option>
+                }
+            </select>
+
+            @if (!string.IsNullOrEmpty(forrasId))
+            {
+                @if (betoltes)
+                {
+                    <p class="fe-muted">Betöltés alatt...</p>
+                }
+                else if (tanulok.Count == 0)
+                {
+                    <p class="fe-muted">Ebben a csoportban nincs tanuló.</p>
+                }
+                else
+                {
+                    <div class="fe-table-wrap" style="margin-top:12px">
+                        <table class="fe-table">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Név</th>
+                                    <th>Pont</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var t in tanulok.OrderBy(t => t.Name))
+                                {
+                                    <tr>
+                                        <td><input type="checkbox" aria-label="@t.Name kijelölése" checked="@kijelolt.Contains(t.Id)" @onchange="(() => Kijelol(t.Id))" /></td>
+                                        <td>@t.Name</td>
+                                        <td>@t.Pont</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="fe-card">
+            <h2 class="fe-card__title">2. Új csoport</h2>
+            <select class="fe-input" aria-label="Új csoport" value="@celId" @onchange="(e => celId = e.Value?.ToString() ?? string.Empty)">
+                <option value="">Válasszon csoportot</option>
+                @foreach (var cs in csoportok.Where(c => c.Id.ToString() != forrasId))
+                {
+                    <option value="@cs.Id">@cs.Name</option>
+                }
+            </select>
+            <p class="fe-muted">
+                Kijelölve: @kijelolt.Count tanuló. A pontok, hiányok, hibák és szorgalmik a tanulóval együtt átkerülnek.
+            </p>
+            <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size20.ArrowSwap())"
+                          OnClick="Athelyez" Disabled="@(kijelolt.Count == 0 || string.IsNullOrEmpty(celId) || folyamatban)">Áthelyezés</FluentButton>
+        </div>
+    </div>
+}
+
+@code {
+    List<Csoport> csoportok = new();
+    List<Tanulo> tanulok = new();
+    HashSet<Guid> kijelolt = new();
+    string forrasId = string.Empty;
+    string celId = string.Empty;
+    string message = "Betöltés alatt...";
+    bool betoltes;
+    bool folyamatban;
+
+    protected override async Task OnInitializedAsync()
+    {
+        csoportok = (await csoportService.GetCsoportok() ?? new()).OrderBy(c => c.Name).ToList();
+        if (csoportok.Count == 0) message = "Nincsenek csoportok az adatbázisban.";
+    }
+
+    async Task ForrasValtozott(ChangeEventArgs e)
+    {
+        forrasId = e.Value?.ToString() ?? string.Empty;
+        if (celId == forrasId) celId = string.Empty;
+        await TanulokBetoltese();
+    }
+
+    async Task TanulokBetoltese()
+    {
+        kijelolt.Clear();
+        tanulok = new();
+        if (string.IsNullOrEmpty(forrasId)) return;
+        betoltes = true;
+        StateHasChanged();
+        tanulok = await pService.GetPontByOsztaly(forrasId) ?? new();
+        betoltes = false;
+    }
+
+    void Kijelol(Guid id)
+    {
+        if (!kijelolt.Remove(id)) kijelolt.Add(id);
+    }
+
+    async Task Athelyez()
+    {
+        var cel = csoportok.FirstOrDefault(c => c.Id.ToString() == celId);
+        if (cel is null || kijelolt.Count == 0) return;
+        var nevek = string.Join(", ", tanulok.Where(t => kijelolt.Contains(t.Id)).Select(t => t.Name));
+        if (!await alert.DisplayConfirm("Áthelyezés megerősítése", $"{nevek} → {cel.Name}. Folytatja?", "Áthelyezés", "Mégsem")) return;
+
+        folyamatban = true;
+        var hibak = new List<string>();
+        foreach (var id in kijelolt.ToList())
+        {
+            var response = await tanuloService.Athelyez(id, cel.Id);
+            if (!response.IsSuccess)
+            {
+                var nev = tanulok.FirstOrDefault(t => t.Id == id)?.Name ?? id.ToString();
+                hibak.Add($"{nev}: {response.ErrorMessage}");
+            }
+        }
+        folyamatban = false;
+
+        if (hibak.Count == 0)
+            await notificationService.ShowSuccessToastAsync("Az áthelyezés sikerült.");
+        else
+            await alert.ShowAlertAsync(string.Join(Environment.NewLine, hibak), "Áthelyezési hiba", "Rendben");
+        await TanulokBetoltese();
+    }
+
+    void Back() => navi.NavigateTo("/");
+}

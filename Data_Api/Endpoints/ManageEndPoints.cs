@@ -1,4 +1,5 @@
-﻿using Data_Api.Services;
+﻿using Data_Api.Data;
+using Data_Api.Services;
 
 using Microsoft.AspNetCore.Http;
 
@@ -142,7 +143,23 @@ namespace Data_Api.Endpoints
                     return Results.Problem(ex.Message);
                 }
             });
-            app.MapPost("/upload", async (HttpRequest request) =>
+            app.MapPost("/tanevzaras", async (DataSaving saving) =>
+            {
+                var response = new MainResponse();
+                try
+                {
+                    var fajlNev = await saving.TanevZarasAsync(FilePath);
+                    response.IsSuccess = true;
+                    response.Content = fajlNev;
+                }
+                catch (Exception ex)
+                {
+                    response.IsSuccess = false;
+                    response.ErrorMessage = "A tanévzárás nem sikerült: " + ex.Message;
+                }
+                return response;
+            });
+            app.MapPost("/upload",async (HttpRequest request) =>
             {
                 if (!request.HasFormContentType)
                     return Results.BadRequest("Invalid file.");
@@ -180,14 +197,22 @@ namespace Data_Api.Endpoints
             return teljes.StartsWith(gyoker, StringComparison.Ordinal) ? teljes : null;
         }
 
+        /// <summary>A napi (rotált) mentések; a tanévzáró mentések nem tartoznak ide.</summary>
+        private static IEnumerable<string> NapiMentesek(string mappa)
+        {
+            return Directory.GetFiles(mappa, "*.json")
+                .Where(f => !Path.GetFileName(f).StartsWith(DataSaving.TanevZaroElotag, StringComparison.OrdinalIgnoreCase));
+        }
+
         private static string? LegujabbMentes(string mappa)
         {
-            return Directory.GetFiles(mappa, "*.json").OrderByDescending(File.GetLastWriteTime).FirstOrDefault();
+            return NapiMentesek(mappa).OrderByDescending(File.GetLastWriteTime).FirstOrDefault();
         }
 
         private static void RegiMentesekTorlese(string mappa)
         {
-            foreach (var file in Directory.GetFiles(mappa, "*.json").OrderByDescending(File.GetLastWriteTime).Skip(MegtartottMentesek))
+            // A tanévzáró mentéseket soha nem töröljük automatikusan.
+            foreach (var file in NapiMentesek(mappa).OrderByDescending(File.GetLastWriteTime).Skip(MegtartottMentesek))
             {
                 File.Delete(file);
             }
